@@ -40,8 +40,9 @@ if __name__ == "__main__":
     for arg in sys.argv[2:]:
         name, path = arg.split("=", 1)
         raw = open(path, "rb").read()
-        if path.endswith(".b64"):
-            raw = base64.b64encode(raw)
+        if path.endswith(".b64") or path.endswith(".b64.txt"):
+            # 这两类已经是 base64 文本，不再二次编码
+            pass
         enc = encrypt(pk["key"], raw)
         st = put(f"{API}/repos/{repo}/actions/secrets/{name}",
                  {"encrypted_value": enc, "key_id": pk["key_id"]})
