@@ -100,8 +100,8 @@ jobs:
             -destination 'generic/platform=iOS' \
             -configuration Release \
             -archivePath "$RUNNER_TEMP/Meditation.xcarchive" \
-            APP_PROFILE_NAME="${{ env.APP_PROFILE }}" \
-            WATCH_PROFILE_NAME="${{ env.WATCH_PROFILE }}" \
+            APP_PROFILE_NAME="8498ea1d-fea7-4e48-9e15-efc233abf936" \
+            WATCH_PROFILE_NAME="ff60eb70-7909-4505-bee2-78dc05c87f46" \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             DEVELOPMENT_TEAM="M9J47QVZX7" \
             2>&1 | tee /tmp/archive.log
