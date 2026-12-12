@@ -1,0 +1,28 @@
+name: diag
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: 探测
+    runs-on: ubuntu-latest
+    steps:
+      - name: 环境
+        run: |
+          echo "runner=$RUNNER_OS"
+          echo "repo=$GITHUB_REPOSITORY"
+          echo "event=$GITHUB_EVENT_NAME"
+      - name: 写报告分支
+        env:
+          ST: ${{ job.status }}
+        run: |
+          set -x
+          mkdir -p /tmp/out && cd /tmp/out
+          echo "ok $(date -u +%FT%TZ)" > report.txt
+          git init -q -b report
+          git config user.email ci@local
+          git config user.name ci
+          git add report.txt
+          git commit -q -m "diag report"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:report
