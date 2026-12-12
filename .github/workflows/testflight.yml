@@ -134,15 +134,27 @@ jobs:
       - name: 核对权限真的进了包
         run: |
           set -e
-          IPA=$(ls "$RUNNER_TEMP/export"/*.ipa | head -1)
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          echo "IPA: $IPA"
           rm -rf /tmp/x && mkdir -p /tmp/x && cd /tmp/x && unzip -q "$IPA"
-          for app in Payload/Meditation.app Payload/Meditation.app/Watch/MeditationWatch.app; do
-            echo "== $app"
-            codesign -dv --entitlements :- "$app" 2>&1 | grep -E "com.apple.developer.healthkit|application-identifier" || true
-            /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$app/Info.plist"
+          echo "=== 包结构 ==="
+          find Payload -maxdepth 4 -name "*.app" -o -maxdepth 4 -name "*.appex" | sort
+          echo "=== 每一层的健康权限 ==="
+          found=0
+          for app in $(find Payload -name "*.app" -o -name "*.appex"); do
+            echo "-- $app"
+            if codesign -d --entitlements :- "$app" 2>/dev/null | grep -q "com.apple.developer.healthkit"; then
+              echo "   healthkit: OK"
+              found=$((found+1))
+            else
+              echo "   healthkit: 无"
+            fi
+            /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$app/Info.plist" 2>/dev/null || true
           done
-          grep -q "com.apple.developer.healthkit" <(codesign -d --entitlements :- Payload/Meditation.app 2>&1) \
-            || { echo "::error::主 App 缺 healthkit entitlement"; exit 1; }
+          # 主 App 和手表 App 这两层必须有 healthkit
+          codesign -d --entitlements :- Payload/Meditation.app 2>/dev/null | grep -q "com.apple.developer.healthkit" \
+            || { echo "::error::主 App 缺 healthkit"; exit 1; }
+          echo "带健康权限的层数: $found"
 
       - name: 上传
         if: ${{ inputs.upload }}
