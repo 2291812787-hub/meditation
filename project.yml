@@ -32,6 +32,7 @@ targets:
       path: Infos/App.plist
       properties:
         CFBundleDisplayName: 静坐
+        CFBundleIconName: AppIcon
         UILaunchScreen: {}
         NSHealthShareUsageDescription: 只读取打坐时段的安静心率与心率变异性（SDNN），用来记录这一次打坐放松得怎么样。数据只存在你和 Muse 的服务器上，不上传任何第三方。
         NSHealthUpdateUsageDescription: 不写入健康数据，此权限仅用于读取心率与心率变异性。
@@ -63,6 +64,7 @@ targets:
       path: Infos/WatchApp.plist
       properties:
         CFBundleDisplayName: 静坐
+        CFBundleIconName: AppIcon
         NSHealthShareUsageDescription: 只读取打坐时段的安静心率与心率变异性（SDNN）。
         NSHealthUpdateUsageDescription: 不写入健康数据，此权限仅用于读取心率与心率变异性。
         WKApplication: true
