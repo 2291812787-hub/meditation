@@ -47,6 +47,13 @@ jobs:
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
+      - name: 写入构建号
+        run: |
+          set -e
+          xcodegen generate
+          xcrun agvtool new-version -all "${{ inputs.build }}"
+          xcrun agvtool new-marketing-version 1.0
+
       - name: 注入打坐口令（不进代码库）
         env:
           MED_TOKEN: ${{ secrets.MED_TOKEN }}
@@ -57,14 +64,11 @@ jobs:
             /usr/libexec/PlistBuddy -c "Delete :MeditationToken" "$f" 2>/dev/null || true
             /usr/libexec/PlistBuddy -c "Add :MeditationToken string $MED_TOKEN" "$f"
           done
-          echo "token 已注入（不打印）"
-
-      - name: 写入构建号
-        run: |
-          set -e
-          xcodegen generate
-          xcrun agvtool new-version -all "${{ inputs.build }}"
-          xcrun agvtool new-marketing-version 1.0
+          for f in Infos/App.plist Infos/WatchApp.plist; do
+            v=$(/usr/libexec/PlistBuddy -c "Print :MeditationToken" "$f" 2>/dev/null || echo "")
+            [ -n "$v" ] || { echo "::error::$f 里没有口令"; exit 1; }
+            echo "$f: 已写入（${#v} 字符）"
+          done
 
       - name: 导证书与描述文件
         env:

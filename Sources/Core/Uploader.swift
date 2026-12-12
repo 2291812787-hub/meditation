@@ -75,6 +75,10 @@ final class Uploader {
     func probe(_ p: SubmitPayload) async throws -> String { try await post(p) }
 
     private func post(_ p: SubmitPayload) async throws -> String {
+        // 口令为空说明构建时没注入进去 —— 直接报清楚，别让用户只看到 401
+        guard !Config.token.isEmpty else {
+            throw SubmitError("本机没有口令（构建时没注入）", permanent: true)
+        }
         var req = URLRequest(url: Config.endpoint)
         req.httpMethod = "POST"
         req.timeoutInterval = 20
