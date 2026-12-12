@@ -53,8 +53,10 @@ final class SessionTimer: ObservableObject {
     }
 
     // 保存会话对象
+    #if os(watchOS)
     private var workout: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
+    #endif
     private var display: Timer?
     private var firedNearEnd = false
     private var firedTarget = false
@@ -143,21 +145,26 @@ final class SessionTimer: ObservableObject {
         // 提前 1 分钟提醒（可关）——只在真的跨过那一刻时响一次
         if Handle.nearEndEnabled, !firedNearEnd, remain <= 60, remain > 0 {
             firedNearEnd = true
-            play(.click)
+            play(.tick)
         }
         // 到目标时间：震一下，但不结束
         if !firedTarget, remain <= 0 {
             firedTarget = true
-            play(.notification)
+            play(.done)
         }
         phase = remain > 0
             ? .countingDown(remain: Int(remain.rounded(.up)))
             : .overtime(elapsed: Int(e))
     }
 
-    private func play(_ type: WKHapticType?) {
+    private enum Haptic { case tick, done }
+
+    private func play(_ type: Haptic) {
         #if os(watchOS)
-        if let t = type { WKInterfaceDevice.current().play(t) }
+        switch type {
+        case .tick: WKInterfaceDevice.current().play(.click)
+        case .done: WKInterfaceDevice.current().play(.notification)
+        }
         #endif
     }
 
@@ -171,6 +178,7 @@ final class SessionTimer: ObservableObject {
 
     // MARK: - 运动会话（保活 + 心率采样 + 记进体能训练）
 
+    #if os(watchOS)
     private func startWorkout() async {
         guard Health.isAvailable else { return }
         // 已有会话在跑就不要再开（watchOS 同时只允许一个）
@@ -210,4 +218,9 @@ final class SessionTimer: ObservableObject {
         builder = nil
         return saved
     }
+    #else
+    /// 手机端不开运动会话（不是手表，没有保活需求）
+    private func startWorkout() async {}
+    private func stopWorkout(end: Date) async -> Bool { false }
+    #endif
 }
