@@ -26,9 +26,16 @@ env:
 
 jobs:
   ship:
-    runs-on: macos-15
+    # macos-15 自带 Xcode 16.4 / iOS 18.5 SDK，App Store 已不接受（要求 iOS 26+）。
+    # macos-26 镜像带 Xcode 26，SDK 为 iOS 26.x。
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+
+      - name: 打印 Xcode 版本
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
 
       - name: 安装 XcodeGen
         run: brew install xcodegen
