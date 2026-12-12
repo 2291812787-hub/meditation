@@ -3,35 +3,36 @@ import HealthKit
 
 // MARK: - 读什么
 
-/// 打坐这一刻能从手表真正拿到的东西。
-/// 只读 Apple Watch 自己算的、已落盘的样本：
-///   - 安静心率（RestingHeartRate）：手表算的
-///   - 心率（HeartRate）：手表端每 5~10 分钟一次；打坐时不一定有
-///   - 心率变异性 SDNN：手表测量时算一次
-/// 不做的事：不拿心率值反推 RMSSD / LF/HF。没有 RR 间隔就算不出来，
-/// 硬凑出来的数是假的（之前的 app 出过 HF 3.0 / RMSSD 2.1 / LF/HF 32.38）。
+/// 读 Apple Watch 自己算好、已落盘的样本：
+///   - 心率（HeartRate）：打坐时手表在静息状态下本来就会采
+///   - 心率变异性 SDNN：手表在静息时算一次，落一条
+/// **不做的事**：不拿心率值反推 RMSSD / LF/HF。没有 RR 间隔就算不出来，
+/// 硬凑出来的数会让 HF 和 rMSSD 被压到极小、LF/HF 被撑得极大。
 enum Health {
     static let store = HKHealthStore()
 
     static let hrType = HKQuantityType.quantityType(forIdentifier: .heartRate)!
-    static let restingType = HKQuantityType.quantityType(forIdentifier: .restingHeartRate)!
     static let sdnnType = HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN)!
 
-    /// RMSSD 的量纲标识符：iOS 26+ 才出现，且是「从心率推算」的，
-    /// 所以用字符串而不是枚举 —— 枚举会让新 SDK 要求 iOS 27 部署目标。
+    /// RMSSD 的量纲标识符：用字符串而不是枚举，避免新 SDK 抬高部署目标。
+    /// 读不到就是 nil，**永远不自己算**。
     static let rmssdIdentifier = "HKQuantityTypeIdentifierHeartRateVariabilityRMSSD"
-
     static var rmssdType: HKQuantityType? {
         HKQuantityType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: rmssdIdentifier))
     }
 
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
+    /// SDNN 取数窗口：打坐时段 ±10 分钟。
+    /// 理由：SDNN 不是连续采的，手表静息时才落一条，打坐 11 分钟里可能一条都没有。
+    /// 取前后 10 分钟能让「这一次」有机会拿到真数；拿不到就是 0 条，不许拿别的时间段顶替。
+    static let sdnnWindowBefore: TimeInterval = 600
+    static let sdnnWindowAfter: TimeInterval = 600
+
     // MARK: 授权
 
-    /// HealthKit 不会告诉你「给没给」（隐私设计），返回的其实是「请求已发出」。
     static func requestAuthorization() async -> Bool {
-        var types: Set<HKObjectType> = [hrType, restingType, sdnnType]
+        var types: Set<HKObjectType> = [hrType, sdnnType]
         if let r = rmssdType { types.insert(r) }
         do {
             try await store.requestAuthorization(toShare: [], read: types)
@@ -67,59 +68,50 @@ enum Health {
         }
     }
 
-    /// 取一次打坐时段的值。窗口往前多给 2 分钟：SDNN 通常只在打坐前/后拿到。
+    /// 取一次打坐的值。SDNN 窗口是打坐时段 ±10 分钟。
+    /// 心率只取打坐时段本身（前后那 10 分钟不算「这一次的心率」）。
     static func collect(from start: Date, to end: Date) async -> Values {
         var v = Values()
-        let qFrom = start.addingTimeInterval(-120)
         let bpm = HKUnit.count().unitDivided(by: .minute())
         let ms = HKUnit.secondUnit(with: .milli)
 
-        // 心率：优先安静心率（手表算的），没有就用心率本身
-        var hr: [(Date, Double)] = []
-        for s in await query(restingType, qFrom, end) {
-            hr.append((s.startDate, s.quantity.doubleValue(for: bpm)))
-        }
-        if hr.isEmpty {
-            for s in await query(hrType, qFrom, end) {
-                hr.append((s.startDate, s.quantity.doubleValue(for: bpm)))
-            }
-        }
-        let vals = hr.map(\.1).filter { $0 > 20 && $0 < 220 }
-        if !vals.isEmpty {
-            v.hrSamples = vals.count
-            v.hrAvg = Int((vals.reduce(0, +) / Double(vals.count)).rounded())
-            v.hrMin = Int(vals.min()!.rounded())
-            v.hrMax = Int(vals.max()!.rounded())
+        let hrVals = await query(hrType, start, end).map { $0.quantity.doubleValue(for: bpm) }
+            .filter { $0 > 20 && $0 < 220 }
+        if !hrVals.isEmpty {
+            v.hrSamples = hrVals.count
+            v.hrAvg = Int((hrVals.reduce(0, +) / Double(hrVals.count)).rounded())
+            v.hrMin = Int(hrVals.min()!.rounded())
+            v.hrMax = Int(hrVals.max()!.rounded())
         }
 
-        let sdnn = await query(sdnnType, qFrom, end)
-        if let last = sdnn.last {
-            v.sdnnMs = last.quantity.doubleValue(for: ms)
+        let wFrom = start.addingTimeInterval(-sdnnWindowBefore)
+        let wTo = end.addingTimeInterval(sdnnWindowAfter)
+        let sdnn = await query(sdnnType, wFrom, wTo)
+        if !sdnn.isEmpty {
             v.sdnnSamples = sdnn.count
-            v.latestSdnnAt = last.startDate
+            // 取离打坐中点最近的那条，最贴近「这一次」的静息状态
+            let mid = start.addingTimeInterval(end.timeIntervalSince(start) / 2)
+            let best = sdnn.min { abs($0.startDate.timeIntervalSince(mid)) < abs($1.startDate.timeIntervalSince(mid)) }
+            v.sdnnMs = best?.quantity.doubleValue(for: ms)
+            v.latestSdnnAt = best?.startDate
         }
 
         if let rt = rmssdType {
-            let rs = await query(rt, qFrom, end)
+            let rs = await query(rt, wFrom, wTo)
             if let last = rs.last { v.rmssdMs = last.quantity.doubleValue(for: ms) }
         }
         return v
     }
 
-    static func latestSdnn(_ days: Int = 30) async -> (Date, Double)? {
-        let to = Date(), from = to.addingTimeInterval(-Double(days) * 86400)
-        guard let last = await query(sdnnType, from, to).last else { return nil }
-        return (last.startDate, last.quantity.doubleValue(for: HKUnit.secondUnit(with: .milli)))
-    }
-
-    /// 某类样本在窗口里有多少条（自检用，用来区分「类型存在但一直没数据」）
+    /// 自检用：某类样本在窗口里有多少条
     static func countSamples(_ type: HKSampleType, from: Date, to: Date) async -> Int {
         await query(type, from, to).count
     }
 
-    static func latestRestingHR(_ days: Int = 14) async -> (Date, Double)? {
+    /// 最近一条 SDNN（只在自检页展示，**绝不塞进打坐记录**）
+    static func latestSdnn(_ days: Int = 7) async -> (Date, Double)? {
         let to = Date(), from = to.addingTimeInterval(-Double(days) * 86400)
-        guard let last = await query(restingType, from, to).last else { return nil }
-        return (last.startDate, last.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute())))
+        guard let last = await query(sdnnType, from, to).last else { return nil }
+        return (last.startDate, last.quantity.doubleValue(for: HKUnit.secondUnit(with: .milli)))
     }
 }

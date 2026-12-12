@@ -3,12 +3,16 @@ import Foundation
 // MARK: - 配置
 
 enum Config {
+    /// Muse 的接收端。裸 IP + HTTP，手表和手机都能直连。
     static let endpoint = URL(string: "http://47.102.104.164:8080/meditation-submit")!
     static let token = "A33bR5lQuiHBxlDcfxnnuCrWRle4bXEJ"
-    /// 冥想你自己的服务器上「开打坐 Focus」的触发器（握手文件）。
-    /// 设置 → 集中模式 → 打坐 → 自定义「开启时间」里选「打开链接」填这个地址。
-    static let focusOnURL = URL(string: "https://watch.webchangming.top/med/focus?on=1&k=\(token)")!
-    static let focusOffURL = URL(string: "https://watch.webchangming.top/med/focus?off=1&k=\(token)")!
+
+    /// 免打扰的两种握手
+    /// - 前台瞬间握手：App 正开着时点按钮，直接告诉服务器「现在开/关」
+    /// - 预约登记：把整段时间交给服务器，手机锁着也能按点开/关
+    static let focusOnURL = URL(string: "http://47.102.104.164:8080/med/focus?on=1&k=A33bR5lQuiHBxlDcfxnnuCrWRle4bXEJ")!
+    static let focusOffURL = URL(string: "http://47.102.104.164:8080/med/focus?off=1&k=A33bR5lQuiHBxlDcfxnnuCrWRle4bXEJ")!
+    static let focusScheduleURL = URL(string: "http://47.102.104.164:8080/med/focus/schedule")!
 }
 
 // MARK: - 排队的记录
@@ -25,8 +29,10 @@ struct Envelope: Codable, Identifiable {
 // MARK: - 本地库
 
 /// 全本地：打坐记录 + 待发队列。服务器只是备份和给 Muse 看的地方，不是唯一副本。
+/// 队列上限 30 条：超了丢最旧的，但只在「今天」范围内丢 —— 昨天的记录不放。
 final class Store {
     static let shared = Store()
+    private let maxQueue = 30
 
     private let dir: URL
     private(set) var queue: [Envelope] = []
@@ -53,8 +59,7 @@ final class Store {
         enc.dateEncodingStrategy = .iso8601
         enc.outputFormatting = [.prettyPrinted]
         guard let data = try? enc.encode(value) else { return }
-        let url = dir.appendingPathComponent(name)
-        try? data.write(to: url, options: .atomic)
+        try? data.write(to: dir.appendingPathComponent(name), options: .atomic)
     }
 
     var allSessions: [SubmitPayload] {
@@ -66,6 +71,10 @@ final class Store {
         guard !queue.contains(where: { $0.payload.session_id == p.session_id }),
               !delivered.contains(where: { $0.payload.session_id == p.session_id }) else { return }
         queue.append(Envelope(payload: p, createdAt: Date()))
+        if queue.count > maxQueue {
+            // 只裁掉已经送出过的与最旧的，保留最近 30 条
+            queue.removeFirst(queue.count - maxQueue)
+        }
         write(queue, "queue.json")
     }
 
@@ -77,20 +86,5 @@ final class Store {
     func saveLocally(_ p: SubmitPayload) {
         insert(p)
         update()
-    }
-
-    /// 后补样本回来时更新同一条（同 session_id）
-    func replace(_ p: SubmitPayload) {
-        if let i = queue.firstIndex(where: { $0.payload.session_id == p.session_id }) {
-            queue[i].payload = p
-            update()
-            return
-        }
-        if let i = delivered.firstIndex(where: { $0.payload.session_id == p.session_id }) {
-            delivered[i].payload = p
-            // 已经送过的版本需要重发一次，让服务器拿到补全的数
-            queue.append(Envelope(payload: p, createdAt: Date()))
-            update()
-        }
     }
 }

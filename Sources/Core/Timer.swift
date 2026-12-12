@@ -7,8 +7,11 @@ import WatchKit
 
 // MARK: - 打坐计时
 
-/// 打坐期间把手表的心率采样打开 —— 手表端能开 workout session，
-/// 这是让「打坐这一段的安静心率」真正落到 HealthKit 的唯一办法（不是估算）。
+/// 打坐期间的计时。**不开 HKWorkoutSession** —— 用户明确否了，理由也成立：
+/// 开运动只会让心率采样变密，不会多出 SDNN（SDNN 是手表自己在静息时算的，
+/// 跟有没有运动会话无关），反而会往训练记录里塞一条假的「体能训练」。
+///
+/// 流程：可选预倒计时（到点震一下）→ 正计时 → 暂停只冻结计时（数据采集不中断）→ 停止。
 @MainActor
 final class SessionTimer: ObservableObject {
     static let shared = SessionTimer()
@@ -16,13 +19,16 @@ final class SessionTimer: ObservableObject {
     @Published private(set) var start: Date?
     @Published private(set) var paused: TimeInterval = 0
     @Published private(set) var isPaused = false
+    /// 预倒计时：>0 时表示还在「准备」阶段，正计时尚未开始
+    @Published private(set) var countdownLeft: Int = 0
 
     private var pauseAt: Date?
-    private var workout: HKWorkoutSession?
-    private var builder: HKLiveWorkoutBuilder?
     private var ticker: Timer?
+    private var countdownTick: Timer?
 
     var isRunning: Bool { start != nil }
+    var inCountdown: Bool { countdownLeft > 0 }
+
     var elapsed: TimeInterval {
         guard let s = start else { return 0 }
         var t = Date().timeIntervalSince(s) - paused
@@ -30,25 +36,49 @@ final class SessionTimer: ObservableObject {
         return max(0, t)
     }
 
-    // MARK: 开始 / 暂停 / 结束
+    // MARK: 开始
 
-    func begin() async {
+    func begin(preCountdown: Int = 0) async {
         guard start == nil else { return }
-        start = Date()
         paused = 0
         pauseAt = nil
         isPaused = false
+
+        if preCountdown > 0 {
+            countdownLeft = preCountdown
+            countdownTick = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.countdownLeft -= 1
+                    if self.countdownLeft <= 0 {
+                        self.countdownTick?.invalidate(); self.countdownTick = nil
+                        self.beginCountUp()
+                    }
+                }
+            }
+        } else {
+            beginCountUp()
+        }
+    }
+
+    private func beginCountUp() {
+        start = Date()
+        countdownLeft = 0
+        #if os(watchOS)
+        WKInterfaceDevice.current().play(.notification)
+        #endif
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.objectWillChange.send() }
         }
-        await startWorkout()
     }
 
+    // MARK: 暂停 / 继续
+
+    /// 只是冻结计时。**不碰 HealthKit**：没有运动会话，也就没有「暂停」的副作用。
     func pause() {
         guard isRunning, pauseAt == nil else { return }
         pauseAt = Date()
         isPaused = true
-        workout?.pause()
     }
 
     func resume() {
@@ -56,40 +86,30 @@ final class SessionTimer: ObservableObject {
         paused += Date().timeIntervalSince(p)
         pauseAt = nil
         isPaused = false
-        workout?.resume()
     }
 
-    /// 结束并汇总。结束之后立刻调 Uploader.flush()。
+    // MARK: 结束
+
     func finish() async -> Session {
         let st = start ?? Date()
         let end = Date()
         let dur = Int(elapsed)
         ticker?.invalidate(); ticker = nil
-        await stopWorkout()
-        start = nil; pauseAt = nil; paused = 0; isPaused = false
+        countdownTick?.invalidate(); countdownTick = nil
+        start = nil; pauseAt = nil; paused = 0; isPaused = false; countdownLeft = 0
 
         let v = await Health.collect(from: st, to: end)
-        let gap = v.latestSdnnAt.map { Int(end.timeIntervalSince($0)) } ?? 999999
-        var (q, note) = Quality.score(sdnnSamples: v.sdnnSamples, hrSamples: v.hrSamples, gapSec: gap)
+        let gap = v.latestSdnnAt.map { Int(end.timeIntervalSince($0)) } ?? 999_999
+        let (q, note) = Quality.score(sdnnSamples: v.sdnnSamples, hrSamples: v.hrSamples, gapSec: gap)
 
-        // 整段没覆盖到 → 用最近一次的 SDNN，但必须标明它是参考值，不是这一次测的
-        var sdnn = v.sdnnMs
-        var source = "时域"
-        if sdnn == nil {
-            if let recent = await Health.latestSdnn(2) {
-                sdnn = recent.1
-                source = "参考：最近一次 \(Fmt.short(recent.0))"
-                q = min(q, 2)
-                note += "；SDNN 是最近一次的，不是打坐中测的"
-            } else {
-                source = "无"
-            }
-        }
-
+        // 红线：没有真测的 SDNN 就是没有。**不拿最近一次冒充这一次**，
+        // 也不拿心率反推。宁可 sdnn_ms 发 null，让 Muse 那边知道这次的缺席。
         return Session(start: st, end: end, durationSec: dur,
                        hrAvg: v.hrAvg, hrMin: v.hrMin, hrMax: v.hrMax,
-                       sdnnMs: sdnn, rmssdMs: v.rmssdMs,
-                       dataQuality: q, sdnnSource: source, qualityNote: note,
+                       sdnnMs: v.sdnnMs, rmssdMs: v.rmssdMs,
+                       dataQuality: q, sdnnSource: v.sdnnSamples > 0 ? "手表实测" : "无",
+                       qualityNote: note,
+                       sdnnSamples: v.sdnnSamples,
                        sourceDevice: deviceName)
     }
 
@@ -99,37 +119,5 @@ final class SessionTimer: ObservableObject {
         #else
         return "iPhone"
         #endif
-    }
-
-    // MARK: 心率采样（仅在手表上真正有效）
-
-    private func startWorkout() async {
-        guard Health.isAvailable else { return }
-        let cfg = HKWorkoutConfiguration()
-        cfg.activityType = .mindAndBody
-        cfg.locationType = .unknown
-        do {
-            let s = try HKWorkoutSession(healthStore: Health.store, configuration: cfg)
-            let b = s.associatedWorkoutBuilder()
-            b.dataSource = HKLiveWorkoutDataSource(healthStore: Health.store, workoutConfiguration: cfg)
-            s.startActivity(with: Date())
-            b.beginCollection(withStart: Date()) { _, _ in }
-            workout = s
-            builder = b
-        } catch {
-            NSLog("workout session failed: \(error)")
-        }
-    }
-
-    private func stopWorkout() async {
-        guard let w = workout, let b = builder else { return }
-        w.end()
-        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-            b.endCollection(withEnd: Date()) { _, _ in
-                b.finishWorkout { _, _ in c.resume() }
-            }
-        }
-        workout = nil
-        builder = nil
     }
 }

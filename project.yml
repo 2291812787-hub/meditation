@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: top.webchangming
   deploymentTarget:
     iOS: "17.0"
+    watchOS: "10.0"
   createIntermediateGroups: true
 
 settings:
@@ -14,11 +15,11 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_IDENTITY: ""
     ENABLE_USER_SCRIPT_SANDBOXING: NO
-    # CI 里用文件名指定描述文件（这里是新的 bundle id，没用 Xcode 自动匹配）
     APP_PROFILE_NAME: ""
     WATCH_PROFILE_NAME: ""
 
 targets:
+  # ---------- 手机 App：有真界面（按钮 + 记录） ----------
   Meditation:
     type: application
     platform: iOS
@@ -34,6 +35,9 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         LSApplicationQueriesSchemes:
           - shortcuts
+        # 服务器是裸 IP + HTTP：必须放开 ATS，并且声明本地/任意网络用途
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: top.webchangming.meditation
@@ -43,6 +47,7 @@ targets:
         INFOPLIST_KEY_NSHealthShareUsageDescription: 只读取打坐时段的安静心率与心率变异性（SDNN），用来记录这一次打坐放松得怎么样。数据只存在你和 Muse 的服务器上，不上传任何第三方。
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: 不写入健康数据，此权限仅用于读取心率与心率变异性。
 
+  # ---------- 手表 App：独立运行，自己联网 ----------
   MeditationWatch:
     type: application
     platform: watchOS
@@ -52,10 +57,14 @@ targets:
     info:
       path: Infos/WatchApp.plist
       properties:
+        CFBundleDisplayName: 打坐
         WKApplication: true
         WKCompanionAppBundleIdentifier: top.webchangming.meditation
-        WKRunsIndependentlyOfCompanionApp: false
-        CFBundleDisplayName: 打坐
+        # 关键：手表不靠手机。它自己连服务器，手机不在也能记、也能传。
+        WKRunsIndependentlyOfCompanionApp: true
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: 需要访问你用来备份打坐记录的服务器（局域网/公网 IP 直连）。
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: top.webchangming.meditation.watchkitapp

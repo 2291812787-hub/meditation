@@ -17,14 +17,17 @@
   <key>WKCompanionAppBundleIdentifier</key>
   <string>top.webchangming.meditation</string>
   <key>WKRunsIndependentlyOfCompanionApp</key>
-  <false/>
+  <true/>
   <key>NSHealthShareUsageDescription</key>
   <string>只读取打坐时段的安静心率与心率变异性（SDNN）。</string>
   <key>NSHealthUpdateUsageDescription</key>
   <string>不写入健康数据，此权限仅用于读取心率与心率变异性。</string>
-  <key>WKBackgroundModes</key>
-  <array>
-    <string>workout-processing</string>
-  </array>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>需要访问你用来备份打坐记录的服务器。</string>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoads</key>
+    <true/>
+  </dict>
 </dict>
 </plist>

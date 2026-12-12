@@ -1,20 +1,21 @@
-import Foundation
+import SwiftUI
 import UserNotifications
 #if canImport(UIKit)
 import UIKit
 #endif
 
-// MARK: - 打坐期间一个通知都不发
+// MARK: - 打坐期间通知不响
 
-/// iOS 不允许 App 直接开关免打扰，但能在打坐期间「自己闭嘴」：
-/// 撤掉本 App 所有已排程通知，并登记打坐区间，区间内收到的一切本地通知直接丢弃。
-/// 打坐期间唯一会响的，是用户自己的闹钟和别的 App —— 那些靠 Focus 模式压。
-final class SilentCenter: UNUserNotificationCenterDelegate {
+/// 这一层不是「开关集中模式」（iOS 不给第三方 App 这个权限），
+/// 而是把「本 App 自己的通知」在打坐期间全掐掉 + 撤掉已排程的通知。
+/// 真正的全系统免打扰要靠「快捷指令自动化」——它需要手机解锁，
+/// 这条限制我在 STATUS.md 里写清楚，不粉饰。
+final class SilentCenter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = SilentCenter()
     private let key = "med.silentRange"
     private var cached: (Date, Date)?
 
-    private init() {}
+    private override init() { super.init() }
 
     func install() {
         if cached == nil { load() }

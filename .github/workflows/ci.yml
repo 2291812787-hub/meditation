@@ -16,7 +16,7 @@ concurrency:
 jobs:
   compile:
     name: 编译
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -47,7 +47,10 @@ jobs:
           if grep -rn "LF/HF\s*=" Sources || grep -rn "func.*[rc]mssd" Sources | grep -v "rmssdType" ; then
             echo "::error::发现自行计算的 HRV 指标，违反红线"; exit 1
           fi
-          echo "OK：没有自行计算的指标"
+          test -f Sources/App/Meditation.entitlements
+          test -f Sources/WatchApp/MeditationWatch.entitlements
+          grep -q "com.apple.developer.healthkit" Sources/WatchApp/MeditationWatch.entitlements
+          echo "OK：没有自行计算的指标 / 健康权限在"
 
       - name: 回报结果
         if: always()

@@ -1,61 +1,51 @@
 import SwiftUI
 
-// MARK: - 自检（这一版能验的和不能验的）
+// MARK: - 自检
 
 /// 这一版最怕的不是崩溃，是「数据看起来正常但其实是假的」。
-/// iOS 和 watchOS 两个 Tab，各自用本机的真实数据跑同样几条检查：
-///   1. 这一段到底有没有手表的 SDNN 样本（有样本 ≠ 只是回退到最近一次）
-///   2. 表单发出去的 JSON 长什么样、服务器回了什么
-///   3. 队列里卡住的是哪条、为什么
+/// 两页用本机真实数据跑：
+///   1. 这一段到底有没有手表的 SDNN 样本
+///   2. 发出去的 JSON 服务器回了什么、队列里卡在哪
 struct SelfCheckView: View {
     @StateObject private var tester = Tester()
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
-                TabView {
-                    page(title: "健康数据", lines: tester.health) { Task { await tester.runHealth() } }
-                    page(title: "发送链路", lines: tester.net) { Task { await tester.runNet() } }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .always))
-                .frame(height: 420)
-                Section {
-                    Text("这两页只读本机已有的数据，不改打坐记录。任何一条 ✗ 都要先修，不能靠「看起来正常」过关。")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
+        List {
+            Section {
+                page(title: "健康数据", lines: tester.health) { Task { await tester.runHealth() } }
             }
-            .navigationTitle("自检")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("关") { dismiss() } }
+            Section {
+                page(title: "发送链路", lines: tester.net) { Task { await tester.runNet() } }
             }
-            .task {
-                await tester.runHealth()
-                await tester.runNet()
+            Section {
+                Text("任何一条 ✗ 都要先修，不能靠「看起来正常」过关。")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
+        }
+        .navigationTitle("自检")
+        .task {
+            await tester.runHealth()
+            await tester.runNet()
         }
         .tint(Theme.ink)
     }
 
     @ViewBuilder
     private func page(title: String, lines: [Tester.Line], run: @escaping () -> Void) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(title).font(.caption.bold()).foregroundStyle(Theme.ink)
-                if lines.isEmpty { Text("跑一下").font(.caption2).foregroundStyle(.secondary) }
-                ForEach(lines) { l in
-                    HStack(alignment: .top, spacing: 6) {
-                        Text(l.ok ? "✓" : "✗").font(.caption.bold())
-                            .foregroundStyle(l.ok ? Theme.ink : Theme.warn)
-                        Text(l.text).font(.caption2).foregroundStyle(.white)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title).font(.caption.bold()).foregroundStyle(Theme.ink)
+            if lines.isEmpty { Text("跑一下").font(.caption2).foregroundStyle(.secondary) }
+            ForEach(lines) { l in
+                HStack(alignment: .top, spacing: 6) {
+                    Text(l.ok ? "✓" : "✗").font(.caption.bold())
+                        .foregroundStyle(l.ok ? Theme.ok : Theme.warn)
+                    Text(l.text).font(.caption2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Button("重跑", action: run).font(.caption2).padding(.top, 6)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("重跑", action: run).font(.caption2).padding(.top, 6)
         }
+        .padding(.vertical, 4)
     }
 }
 
@@ -74,25 +64,20 @@ final class Tester: ObservableObject {
             out.append(Line(ok: true, text: String(format: "最近 SDNN：%@ %.1f ms（距今 %.0f 小时）",
                                                     Fmt.short(d), v, -d.timeIntervalSinceNow / 3600)))
         } else {
-            out.append(Line(ok: false, text: "最近 30 天没有 SDNN 样本 —— 检查 健康→心率变异性 是否给了权限，以及表戴够时间没有"))
-        }
-        if let (d, v) = await Health.latestRestingHR(14) {
-            out.append(Line(ok: true, text: String(format: "最近安静心率：%@ %.0f bpm", Fmt.short(d), v)))
-        } else {
-            out.append(Line(ok: false, text: "最近 14 天没有安静心率样本"))
+            out.append(Line(ok: false, text: "最近 30 天没有 SDNN 样本——检查「健康→心率变异性」是否给了权限，以及表戴够时间没有"))
         }
         if let rm = Health.rmssdType {
             let to = Date(), from = to.addingTimeInterval(-7 * 86400)
             let got = await Health.countSamples(rm, from: from, to: to)
-            out.append(Line(ok: got > 0, text: "RMSSD 类型存在（iOS 26+），近 7 天样本 \(got) 条"))
+            out.append(Line(ok: got > 0, text: "RMSSD 类型存在，近 7 天样本 \(got) 条"))
         } else {
-            out.append(Line(ok: true, text: "RMSSD 类型不存在（系统低于 iOS 26）→ 会按 null 发，符合约定"))
+            out.append(Line(ok: true, text: "RMSSD 类型不存在 → 按 null 发，符合约定"))
         }
-        // 最近一次打坐那段的真实取值，和展示值对照
-        if let p = Store.shared.allSessions.first, let st = Fmt.date(from: p.start_time), let en = Fmt.date(from: p.end_time) {
+        if let p = Store.shared.allSessions.first,
+           let st = Fmt.date(from: p.start_time), let en = Fmt.date(from: p.end_time) {
             let v = await Health.collect(from: st, to: en)
-            out.append(Line(ok: v.sdnnMs != nil,
-                            text: "最近这次打坐（\(Fmt.short(st))）时段查询：SDNN 样本 \(v.sdnnSamples) 条，心率样本 \(v.hrSamples) 条"
+            out.append(Line(ok: v.sdnnSamples > 0,
+                            text: "最近这次（\(Fmt.short(st))）窗口查询：SDNN 样本 \(v.sdnnSamples) 条，心率样本 \(v.hrSamples) 条"
                                 + (v.sdnnMs.map { String(format: "，SDNN %.1f", $0) } ?? "")))
         }
         health = out
@@ -105,7 +90,7 @@ final class Tester: ObservableObject {
                               end_time: Fmt.isoLocal(Date()),
                               duration_sec: 60, hr_avg: 70, hr_min: 66, hr_max: 74,
                               sdnn_ms: nil, rmssd_ms: nil, data_quality: 1,
-                              sdnn_source: "自检", source_device: "SelfCheck")
+                              sdnn_source: "自检", sdnn_samples: 0, source_device: "SelfCheck")
         do {
             let r = try await Uploader.shared.probe(p)
             out.append(Line(ok: true, text: "POST 200 → \(r)"))

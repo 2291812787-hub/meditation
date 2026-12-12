@@ -22,7 +22,7 @@ struct FormatCheck {
         // 2. 提交 JSON 字段与接收端约定一致
         let p = SubmitPayload(session_id: iso, start_time: iso, end_time: iso, duration_sec: 660,
                               hr_avg: 82, hr_min: 74, hr_max: 91, sdnn_ms: 21.5, rmssd_ms: nil,
-                              data_quality: 5, sdnn_source: "时域", source_device: "Apple Watch")
+                              data_quality: 5, sdnn_source: "手表实测", sdnn_samples: 2, source_device: "Apple Watch")
         let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys
         let json = String(data: try! enc.encode(p), encoding: .utf8)!
         for f in ["start_time", "duration_sec", "hr_avg", "hr_min", "hr_max", "sdnn_ms", "rmssd_ms", "data_quality", "source_device"] {
