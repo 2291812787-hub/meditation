@@ -102,6 +102,8 @@ jobs:
             -archivePath "$RUNNER_TEMP/Meditation.xcarchive" \
             APP_PROFILE_NAME="${{ env.APP_PROFILE }}" \
             WATCH_PROFILE_NAME="${{ env.WATCH_PROFILE }}" \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            DEVELOPMENT_TEAM="M9J47QVZX7" \
             2>&1 | tee /tmp/archive.log
 
       - name: 导出 IPA
