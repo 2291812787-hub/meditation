@@ -2,17 +2,26 @@ import Foundation
 
 // MARK: - 配置
 
+/// 口令不进代码库。CI 编译时用 `-DTOKEN_...` 之类的方式注入，
+/// 本地开发时从 Info.plist 的 `MeditationToken` 读（打 Xcode 时自己填）。
+/// 仓库现在是公开的，任何硬编码的口令都会随代码一起公开，所以这条不能省。
 enum Config {
     /// Muse 的接收端。裸 IP + HTTP，手表和手机都能直连。
     static let endpoint = URL(string: "http://47.102.104.164:8080/meditation-submit")!
-    static let token = "A33bR5lQuiHBxlDcfxnnuCrWRle4bXEJ"
 
-    /// 免打扰的两种握手
-    /// - 前台瞬间握手：App 正开着时点按钮，直接告诉服务器「现在开/关」
-    /// - 预约登记：把整段时间交给服务器，手机锁着也能按点开/关
-    static let focusOnURL = URL(string: "http://47.102.104.164:8080/med/focus?on=1&k=A33bR5lQuiHBxlDcfxnnuCrWRle4bXEJ")!
-    static let focusOffURL = URL(string: "http://47.102.104.164:8080/med/focus?off=1&k=A33bR5lQuiHBxlDcfxnnuCrWRle4bXEJ")!
-    static let focusScheduleURL = URL(string: "http://47.102.104.164:8080/med/focus/schedule")!
+    /// 令牌：优先用环境变量（CI 注入），其次 Info.plist。
+    static let token: String = {
+        if let t = ProcessInfo.processInfo.environment["MED_TOKEN"], !t.isEmpty { return t }
+        if let t = Bundle.main.object(forInfoDictionaryKey: "MeditationToken") as? String, !t.isEmpty { return t }
+        return ""
+    }()
+
+    private static var q: String { token.isEmpty ? "" : "&k=\(token)" }
+
+    /// 免打扰的两种握手（服务器目前没这两个路由，保留以备将来）
+    static var focusOnURL: URL { URL(string: "http://47.102.104.164:8080/med/focus?on=1\(q)")! }
+    static var focusOffURL: URL { URL(string: "http://47.102.104.164:8080/med/focus?off=1\(q)")! }
+    static var focusScheduleURL: URL { URL(string: "http://47.102.104.164:8080/med/focus/schedule")! }
 }
 
 // MARK: - 排队的记录
@@ -29,7 +38,6 @@ struct Envelope: Codable, Identifiable {
 // MARK: - 本地库
 
 /// 全本地：打坐记录 + 待发队列。服务器只是备份和给 Muse 看的地方，不是唯一副本。
-/// 队列上限 30 条：超了丢最旧的，但只在「今天」范围内丢 —— 昨天的记录不放。
 final class Store {
     static let shared = Store()
     private let maxQueue = 30
@@ -71,10 +79,7 @@ final class Store {
         guard !queue.contains(where: { $0.payload.session_id == p.session_id }),
               !delivered.contains(where: { $0.payload.session_id == p.session_id }) else { return }
         queue.append(Envelope(payload: p, createdAt: Date()))
-        if queue.count > maxQueue {
-            // 只裁掉已经送出过的与最旧的，保留最近 30 条
-            queue.removeFirst(queue.count - maxQueue)
-        }
+        if queue.count > maxQueue { queue.removeFirst(queue.count - maxQueue) }
         write(queue, "queue.json")
     }
 

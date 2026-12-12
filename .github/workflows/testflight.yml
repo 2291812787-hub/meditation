@@ -30,6 +30,18 @@ jobs:
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
+      - name: 注入打坐口令（不进代码库）
+        env:
+          MED_TOKEN: ${{ secrets.MED_TOKEN }}
+        run: |
+          set -e
+          test -n "$MED_TOKEN" || { echo "::error::缺 MED_TOKEN"; exit 1; }
+          for f in Infos/App.plist Infos/WatchApp.plist; do
+            /usr/libexec/PlistBuddy -c "Delete :MeditationToken" "$f" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :MeditationToken string $MED_TOKEN" "$f"
+          done
+          echo "token 已注入（不打印）"
+
       - name: 写入构建号
         run: |
           set -e
