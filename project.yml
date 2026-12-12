@@ -50,6 +50,11 @@ targets:
         PROVISIONING_PROFILE_SPECIFIER: "$(APP_PROFILE_NAME)"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      # 关键：不 embed 的话，打包出来的 IPA 里只有手机 App，
+      # TestFlight 装到设备上手表那边什么都没有。
+      - target: MeditationWatch
+        embed: true
 
   # ---------- 手表 App：独立运行，自己联网 ----------
   MeditationWatch:
