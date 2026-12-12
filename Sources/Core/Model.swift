@@ -19,6 +19,8 @@ struct Session: Codable, Identifiable, Equatable {
     /// 这一次窗口里到底有几条 SDNN 样本 —— 0 就是没有，别的地方不许补
     var sdnnSamples: Int
     var sourceDevice: String?
+    /// 这次是否成功存进了体能训练（正念）
+    var savedAsWorkout: Bool = false
 
     var id: String { Fmt.isoLocal(start) }
     var payload: SubmitPayload {

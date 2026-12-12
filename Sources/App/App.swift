@@ -77,32 +77,23 @@ final class AppState: ObservableObject {
 
     // MARK: 按钮
 
-    /// 开始。顺序很重要：先发信号（让别人别来打扰），再开始计时。
-    func start(preCountdown: Int) async {
+    /// 开始。手机上也能开，时长沿用手表记的那个。
+    func start(targetMinutes: Int? = nil) async {
         guard phase == .idle else { return }
         phase = .running
         SilentCenter.shared.begin()
         await handshake?.fire(on: true)
-        await timer.begin(preCountdown: preCountdown)
+        await timer.start(targetMinutes: targetMinutes ?? Handle.targetMinutes)
+    }
 
-        // 预倒计时结束前不开始记正计时，但信号已经发了 —— 这正是要的：
-        // 集中模式在坐下的那一刻就该生效。
-        if preCountdown > 0 {
-            for _ in 0..<preCountdown {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                if phase != .running { return }
-            }
+    func togglePause() {
+        if timer.phase == .paused {
+            timer.resume()
+            phase = .running
+        } else {
+            timer.pause()
+            phase = .paused
         }
-    }
-
-    func pause() {
-        timer.pause()
-        phase = .paused
-    }
-
-    func resume() {
-        timer.resume()
-        phase = .running
     }
 
     func finish() async {

@@ -38,7 +38,7 @@ struct RootView: View {
         VStack(spacing: 16) {
             Text("坐下之前先喝口水").font(.subheadline).foregroundStyle(.secondary)
             Button {
-                Task { await app.start(preCountdown: 0) }
+                Task { await app.start() }
             } label: {
                 ZStack {
                     Circle().fill(.green.opacity(0.15)).frame(width: 200, height: 200)
@@ -65,7 +65,7 @@ struct RootView: View {
                 .font(.footnote).foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 Button(app.phase == .paused ? "继续" : "暂停") {
-                    if app.phase == .paused { app.resume() } else { app.pause() }
+                    app.togglePause()
                 }
                 .buttonStyle(.bordered).tint(.gray)
                 Button("结束") { Task { await app.finish() } }
