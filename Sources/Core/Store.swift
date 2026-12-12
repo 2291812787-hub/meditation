@@ -43,8 +43,8 @@ final class Store {
     private let maxQueue = 30
 
     private let dir: URL
-    private(set) var queue: [Envelope] = []
-    private(set) var delivered: [Envelope] = []
+    var queue: [Envelope] = []
+    var delivered: [Envelope] = []
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first

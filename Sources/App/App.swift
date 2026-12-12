@@ -59,7 +59,7 @@ final class AppState: ObservableObject {
 
     func onForeground() async {
         await pushPending()
-        await Handshake.flushPending()
+        await FocusSchedule.flushPending()
     }
 
     // MARK: 记录与队列

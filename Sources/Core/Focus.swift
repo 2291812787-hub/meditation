@@ -16,7 +16,7 @@ import UIKit
 ///
 /// 一次打坐只写一条记录，服务器按时间窗口自动开/关，不依赖手机被解锁。
 /// 实测不成立的部分我会如实标出来（见 STATUS.md），不装作能做到。
-enum Handshake {
+enum FocusSchedule {
     private static let queueKey = "med.handshake.pending"
 
     /// 预登记：把这次的开始/结束时间交给服务器排程

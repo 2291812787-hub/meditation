@@ -82,13 +82,10 @@ jobs:
 
   format:
     name: 提交格式自检
-    runs-on: ubuntu-latest
+    # macOS runner 自带 swiftc，不用第三方 action（swift-actions/setup-swift@v2 已失效）
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: 装 Swift
-        uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: "5.10"
       - name: 跑格式校验
         run: |
           set -e
