@@ -156,6 +156,29 @@ jobs:
             || { echo "::error::主 App 缺 healthkit"; exit 1; }
           echo "带健康权限的层数: $found"
 
+      - name: 核对图标与用途串（App Store 会被卡的两项）
+        run: |
+          set -e
+          cd /tmp/x
+          APP=Payload/Meditation.app
+          echo "--- 图标 ---"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$APP/Info.plist" \
+            || { echo "::error::缺 CFBundleIconName"; exit 1; }
+          ls "$APP" | grep -i "AppIcon" || { echo "::error::包里没有 AppIcon"; exit 1; }
+          echo "--- 用途串 ---"
+          for k in NSHealthShareUsageDescription NSHealthUpdateUsageDescription; do
+            v=$(/usr/libexec/PlistBuddy -c "Print :$k" "$APP/Info.plist" 2>/dev/null || true)
+            [ -n "$v" ] || { echo "::error::主 App 缺 $k"; exit 1; }
+            echo "   $k = ${v:0:24}…"
+          done
+          for wp in $(find Payload -name "*.app" ! -path "$APP"); do
+            for k in NSHealthShareUsageDescription NSHealthUpdateUsageDescription; do
+              v=$(/usr/libexec/PlistBuddy -c "Print :$k" "$wp/Info.plist" 2>/dev/null || true)
+              [ -n "$v" ] || { echo "::error::$wp 缺 $k"; exit 1; }
+            done
+            echo "   $wp 用途串 OK"
+          done
+
       - name: 上传
         if: ${{ inputs.upload }}
         env:

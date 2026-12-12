@@ -1,0 +1,182 @@
+{
+  "images": [
+    {
+      "filename": "w48.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "24x24"
+    },
+    {
+      "filename": "w55.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "27.5x27.5"
+    },
+    {
+      "filename": "w58.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "29x29"
+    },
+    {
+      "filename": "w60.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "30x30"
+    },
+    {
+      "filename": "w64.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "32x32"
+    },
+    {
+      "filename": "w66.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "33x33"
+    },
+    {
+      "filename": "w80.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "40x40"
+    },
+    {
+      "filename": "w86.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "43x43"
+    },
+    {
+      "filename": "w88.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "44x44"
+    },
+    {
+      "filename": "w92.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "46x46"
+    },
+    {
+      "filename": "w100.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "50x50"
+    },
+    {
+      "filename": "w102.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "51x51"
+    },
+    {
+      "filename": "w108.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "54x54"
+    },
+    {
+      "filename": "w120.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "60x60"
+    },
+    {
+      "filename": "w128.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "64x64"
+    },
+    {
+      "filename": "w132.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "66x66"
+    },
+    {
+      "filename": "w136.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "68x68"
+    },
+    {
+      "filename": "w140.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "70x70"
+    },
+    {
+      "filename": "w172.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "86x86"
+    },
+    {
+      "filename": "w184.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "92x92"
+    },
+    {
+      "filename": "w196.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "98x98"
+    },
+    {
+      "filename": "w204.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "102x102"
+    },
+    {
+      "filename": "w216.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "108x108"
+    },
+    {
+      "filename": "w234.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "117x117"
+    },
+    {
+      "filename": "w258.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "129x129"
+    },
+    {
+      "filename": "w272.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "136x136"
+    },
+    {
+      "filename": "w352.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "176x176"
+    },
+    {
+      "filename": "w392.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "196x196"
+    },
+    {
+      "filename": "w432.png",
+      "idiom": "watch",
+      "scale": "2x",
+      "size": "216x216"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
