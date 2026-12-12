@@ -1,0 +1,67 @@
+name: Meditation
+options:
+  bundleIdPrefix: top.webchangming
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_IDENTITY: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # CI 里用文件名指定描述文件（这里是新的 bundle id，没用 Xcode 自动匹配）
+    APP_PROFILE_NAME: ""
+    WATCH_PROFILE_NAME: ""
+
+targets:
+  Meditation:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/App
+      - Sources/Core
+    info:
+      path: Infos/App.plist
+      properties:
+        CFBundleDisplayName: 打坐
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        LSApplicationQueriesSchemes:
+          - shortcuts
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: top.webchangming.meditation
+        CODE_SIGN_ENTITLEMENTS: Sources/App/Meditation.entitlements
+        PROVISIONING_PROFILE_SPECIFIER: "$(APP_PROFILE_NAME)"
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_NSHealthShareUsageDescription: 只读取打坐时段的安静心率与心率变异性（SDNN），用来记录这一次打坐放松得怎么样。数据只存在你和 Muse 的服务器上，不上传任何第三方。
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: 不写入健康数据，此权限仅用于读取心率与心率变异性。
+
+  MeditationWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Sources/WatchApp
+      - Sources/Core
+    info:
+      path: Infos/WatchApp.plist
+      properties:
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: top.webchangming.meditation
+        WKRunsIndependentlyOfCompanionApp: false
+        CFBundleDisplayName: 打坐
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: top.webchangming.meditation.watchkitapp
+        CODE_SIGN_ENTITLEMENTS: Sources/WatchApp/MeditationWatch.entitlements
+        PROVISIONING_PROFILE_SPECIFIER: "$(WATCH_PROFILE_NAME)"
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+        INFOPLIST_KEY_NSHealthShareUsageDescription: 只读取打坐时段的安静心率与心率变异性（SDNN）。
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: 不写入健康数据，此权限仅用于读取心率与心率变异性。

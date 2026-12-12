@@ -1,0 +1,95 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# 并发不取消：每个提交都要真的编译过一次
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    name: 编译
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成工程
+        run: |
+          set -e
+          xcodegen generate
+          xcodebuild -list -project Meditation.xcodeproj
+
+      - name: 编译 iOS
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Meditation.xcodeproj \
+            -scheme Meditation \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee /tmp/build-ios.log
+
+      - name: 静态检查：不许出现「硬凑 HRV」的痕迹
+        run: |
+          set -e
+          # 这一版的红线：没有 RR 间隔就只能读手表真测的 SDNN，绝不自己算/RMSSD 反推。
+          if grep -rn "LF/HF\s*=" Sources || grep -rn "func.*[rc]mssd" Sources | grep -v "rmssdType" ; then
+            echo "::error::发现自行计算的 HRV 指标，违反红线"; exit 1
+          fi
+          echo "OK：没有自行计算的指标"
+
+      - name: 回报结果
+        if: always()
+        env:
+          ST: ${{ job.status }}
+        run: |
+          mkdir -p /tmp/out
+          {
+            echo "job=compile"
+            echo "status=$ST"
+            echo "sha=$GITHUB_SHA"
+            echo "run_id=$GITHUB_RUN_ID"
+            if [ "$ST" != "success" ]; then
+              echo "--- 错误 ---"
+              grep -m 60 -E "error:|The following build commands failed" /tmp/build-ios.log 2>/dev/null \
+                | sed 's|/Users/runner/work/[^/]*/[^/]*/||g' | sort -u || echo "(no log)"
+            fi
+            echo
+            echo "======== 末尾 ========"
+            tail -20 /tmp/build-ios.log 2>/dev/null
+          } > /tmp/out/report.txt
+          cd /tmp/out
+          git init -q -b report
+          git config user.email ci@local
+          git config user.name ci
+          git add report.txt
+          git commit -q -m "report $GITHUB_RUN_ID"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:report
+
+  format:
+    name: 提交格式自检
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 装 Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "5.10"
+      - name: 跑格式校验
+        run: |
+          set -e
+          swiftc -O Sources/Core/Model.swift Sources/Core/Format.swift Sources/FormatCheck/FormatCheck.swift \
+            -o /tmp/fc
+          /tmp/fc | tee /tmp/fc.log
+          grep -q ALL_PASS /tmp/fc.log
