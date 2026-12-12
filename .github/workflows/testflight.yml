@@ -92,8 +92,6 @@ jobs:
           [ -f "$W" ] || { echo "::error::缺 ${{ env.WATCH_PROFILE }}"; exit 1; }
 
       - name: 归档
-        env:
-          CERT_P12_PASSWORD: ${{ secrets.CERT_P12_PASSWORD }}
         run: |
           set -o pipefail
           xcodebuild archive \
@@ -102,6 +100,8 @@ jobs:
             -destination 'generic/platform=iOS' \
             -configuration Release \
             -archivePath "$RUNNER_TEMP/Meditation.xcarchive" \
+            APP_PROFILE_NAME="${{ env.APP_PROFILE }}" \
+            WATCH_PROFILE_NAME="${{ env.WATCH_PROFILE }}" \
             2>&1 | tee /tmp/archive.log
 
       - name: 导出 IPA
