@@ -32,8 +32,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 打印 Xcode 版本
+      - name: 选用 Xcode 27（App Store 要求 iOS 27 SDK）
         run: |
+          set -e
+          # macos-26 镜像里装了 27.2 / 27.1 / 27.0，但要显式切过去
+          if [ -d /Applications/Xcode_27.2.app ]; then
+            sudo xcode-select -s /Applications/Xcode_27.2.app
+          elif [ -d /Applications/Xcode_27.1.app ]; then
+            sudo xcode-select -s /Applications/Xcode_27.1.app
+          fi
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphoneos || true
 
