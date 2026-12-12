@@ -187,7 +187,7 @@ struct WatchRoot: View {
                     .font(.system(size: 44, weight: .thin, design: .rounded))
                     .monospacedDigit()
                     .minimumScaleFactor(0.6)
-                    .foregroundStyle(vm.timer.phase.isOvertime ? Color.green : Color.primary)
+                    .foregroundStyle(vm.timer.phase.showsOvertime ? Color.green : Color.primary)
 
                 Text(caption)
                     .font(.caption2)
@@ -214,17 +214,17 @@ struct WatchRoot: View {
 
     private var clockText: String {
         let e = Int(vm.timer.elapsed)
+        let target = vm.timer.targetMinutes * 60
         switch vm.timer.phase {
         case .countingDown(let r):
             return mmss(r)
-        case .overtime(let el), .paused:
-            if let _ = vm.timer.startedAt {
-                let target = vm.timer.targetMinutes * 60
-                let over = el - target
-                if over > 0 { return "+" + mmss(over) }
-                return mmss(target - el)
-            }
-            return mmss(e)
+        case .overtime(let el):
+            let over = el - target
+            return over > 0 ? "+" + mmss(over) : mmss(target - el)
+        case .paused:
+            // 暂停时按当前已走时间显示：没到目标显示剩余，超过目标显示 +MM:SS
+            let over = e - target
+            return over > 0 ? "+" + mmss(over) : mmss(target - e)
         case .idle, .done:
             return mmss(e)
         }
@@ -270,12 +270,14 @@ struct WatchRoot: View {
 }
 
 extension SessionTimer.Phase {
-    var isOvertime: Bool {
-        if case .overtime = self { return true }
-        if case .paused = self {
-            return SessionTimer.shared.remain < 0
+    /// 只判断「是不是已经过了目标时间」，不读主线程上的实时属性 —— 否则会编译报
+    /// "main actor-isolated property can not be referenced from a nonisolated context"。
+    var showsOvertime: Bool {
+        switch self {
+        case .overtime: return true
+        case .paused:   return false
+        default:        return false
         }
-        return false
     }
 }
 
