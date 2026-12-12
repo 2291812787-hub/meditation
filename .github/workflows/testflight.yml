@@ -59,11 +59,9 @@ jobs:
           MED_TOKEN: ${{ secrets.MED_TOKEN }}
         run: |
           set -e
-          test -n "$MED_TOKEN" || { echo "::error::缺 MED_TOKEN"; exit 1; }
-          for f in Infos/App.plist Infos/WatchApp.plist; do
-            /usr/libexec/PlistBuddy -c "Delete :MeditationToken" "$f" 2>/dev/null || true
-            /usr/libexec/PlistBuddy -c "Add :MeditationToken string $MED_TOKEN" "$f"
-          done
+          python3 tools/inject_token.py
+          xcodegen generate
+          # 校验口令真的进了最终 plist（这一步在 generate 之后，才算数）
           for f in Infos/App.plist Infos/WatchApp.plist; do
             v=$(/usr/libexec/PlistBuddy -c "Print :MeditationToken" "$f" 2>/dev/null || echo "")
             [ -n "$v" ] || { echo "::error::$f 里没有口令"; exit 1; }

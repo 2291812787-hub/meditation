@@ -85,6 +85,12 @@ final class Tester: ObservableObject {
 
     func runNet() async {
         var out: [Line] = []
+        // 先把口令状态打出来：401 到底是「没配口令」还是「口令不对」
+        let tok = Config.token
+        out.append(Line(ok: !tok.isEmpty,
+                        text: tok.isEmpty
+                            ? "本机没有口令（构建时没注入）→ 必然是 401"
+                            : "口令已注入（\(tok.count) 字符）"))
         let p = SubmitPayload(session_id: "SELFTEST-\(Int(Date().timeIntervalSince1970))",
                               start_time: Fmt.isoLocal(Date().addingTimeInterval(-60)),
                               end_time: Fmt.isoLocal(Date()),
