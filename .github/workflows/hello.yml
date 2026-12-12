@@ -2,7 +2,7 @@ name: hello
 on: workflow_dispatch
 jobs:
   hi:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - run: echo hello
