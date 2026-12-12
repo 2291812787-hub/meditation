@@ -119,8 +119,8 @@ jobs:
             <key>destination</key><string>export</string>
             <key>provisioningProfiles</key>
             <dict>
-              <key>top.webchangming.meditation</key><string>${{ env.APP_PROFILE }}</string>
-              <key>top.webchangming.meditation.watchkitapp</key><string>${{ env.WATCH_PROFILE }}</string>
+              <key>top.webchangming.meditation</key><string>8498ea1d-fea7-4e48-9e15-efc233abf936</string>
+              <key>top.webchangming.meditation.watchkitapp</key><string>ff60eb70-7909-4505-bee2-78dc05c87f46</string>
             </dict>
           </dict></plist>
           PLIST
