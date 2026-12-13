@@ -61,11 +61,37 @@ struct MeditationStopIntent: AppIntent {
 
 // MARK: - 注册成 App 快捷指令
 
+/// 只把 App 拉到开始页，不自动开始计时（配合快捷指令「先开专注，再进 App」）
+struct MeditationOpenIntent: AppIntent {
+    static var title: LocalizedStringResource { "打开静坐" }
+    static var description: IntentDescription {
+        IntentDescription("打开静坐 App 的开始页。配合快捷指令里的「设置专注模式」，可以做成抬手一点就进入免打扰的入口。")
+    }
+    static var openAppWhenRun: Bool { true }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        // 不启动计时：用户还要在手表/手机上自己按开始
+        if SessionTimer.shared.isRunning == false {
+            NotificationCenter.default.post(name: .medOpenSetup, object: nil)
+        }
+        return .result()
+    }
+}
+
+extension Notification.Name {
+    static let medOpenSetup = Notification.Name("med.openSetup")
+}
+
 struct MeditationShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: MeditationStartIntent(),
                     phrases: ["用\(.applicationName)开始静坐", "\(.applicationName)开始静坐"],
                     shortTitle: "开始静坐",
+                    systemImageName: "figure.mind.and.body")
+        AppShortcut(intent: MeditationOpenIntent(),
+                    phrases: ["用\(.applicationName)打开静坐", "\(.applicationName)打开静坐"],
+                    shortTitle: "打开静坐",
                     systemImageName: "figure.mind.and.body")
         AppShortcut(intent: MeditationStopIntent(),
                     phrases: ["用\(.applicationName)结束静坐", "\(.applicationName)结束静坐"],

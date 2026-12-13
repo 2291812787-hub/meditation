@@ -33,9 +33,11 @@ struct SettingsView: View {
                 Text(lastSdnn).font(.caption).foregroundStyle(.secondary)
             }
 
-            Section("免打扰") {
-                Text("打坐开始时 App 会把「开始」信号发到服务器，你的快捷指令自动化据此开集中模式。手机锁着时快捷指令跑不起来——这是 iOS 的限制。")
-                    .font(.caption2).foregroundStyle(.secondary)
+            Section("免打扰（快捷指令）") {
+                NavigationLink("怎么建：一键开专注 + 开静坐") { FocusGuideView() }
+                Text("建一条快捷指令，打开「打坐」专注 → 打开本 App。在快捷指令详情里打开「在 Apple Watch 上运行」，这条就会同步到手表，抬手点一下即可。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
 
             Section {
