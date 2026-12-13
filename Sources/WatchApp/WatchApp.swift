@@ -255,9 +255,11 @@ struct WatchRoot: View {
                     Text(r.sdnnSamples > 0 ? "SDNN \(r.sdnnText ?? "-")" : "这次没采到 SDNN")
                         .font(.caption2)
                         .foregroundStyle(r.sdnnSamples > 0 ? .primary : .secondary)
-                    if r.savedAsWorkout {
-                        Text("已记入体能训练").font(.caption2).foregroundStyle(.green)
-                    }
+                    Text(r.savedAsWorkout
+                         ? "已记入体能训练"
+                         : "未写入体能训练（缺健康写入权限？）")
+                        .font(.caption2)
+                        .foregroundStyle(r.savedAsWorkout ? .green : .orange)
                 }
                 Text(vm.uploadState)
                     .font(.caption2)

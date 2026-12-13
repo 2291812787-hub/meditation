@@ -31,16 +31,25 @@ enum Health {
 
     // MARK: 授权
 
+    /// 读权限 + **写权限**（写运动，因为打坐要存成一条「正念」体能训练）。
+    /// 只申请读的话，`healthStore.save(workout)` 会因无权限直接抛错，
+    /// 表现就是「健康里看不到这次打坐」。
     static func requestAuthorization() async -> Bool {
-        var types: Set<HKObjectType> = [hrType, sdnnType]
-        if let r = rmssdType { types.insert(r) }
+        var read: Set<HKObjectType> = [hrType, sdnnType]
+        if let r = rmssdType { read.insert(r) }
+        let share: Set<HKSampleType> = [HKObjectType.workoutType()]
         do {
-            try await store.requestAuthorization(toShare: [], read: types)
+            try await store.requestAuthorization(toShare: share, read: read)
             return true
         } catch {
             NSLog("Meditation health auth failed: \(error)")
             return false
         }
+    }
+
+    /// 静坐这条训练往哪儿存
+    static func workoutWriteAllowed() -> Bool {
+        store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
     }
 
     // MARK: 样本查询

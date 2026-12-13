@@ -200,23 +200,35 @@ final class SessionTimer: ObservableObject {
     }
 
     /// 结束并**保存为一条正念体能训练**（用户明确要求进训练记录）。
+    /// 结束并保存为一条正念体能训练。
+    ///
+    /// 关键：`finishWorkout` 只是「完成构建器并交出一个 HKWorkout」，
+    /// **它不会把这条训练写进健康 App** —— 必须再调用 `healthStore.save(workout)`。
+    /// 之前漏了这一步，所以健康里看不到记录（用户实测）。
     @discardableResult
     private func stopWorkout(end: Date) async -> Bool {
         guard let w = workout, let b = builder else { return false }
         w.end()
-        var saved = false
-        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+
+        let finished: HKWorkout? = await withCheckedContinuation { (c: CheckedContinuation<HKWorkout?, Never>) in
             b.endCollection(withEnd: end) { _, _ in
-                b.finishWorkout { _, err in
-                    saved = (err == nil)
+                b.finishWorkout { workout, err in
                     if let err { NSLog("finishWorkout failed: \(err)") }
-                    c.resume()
+                    c.resume(returning: workout)
                 }
             }
         }
         workout = nil
         builder = nil
-        return saved
+
+        guard let finished else { return false }
+        do {
+            try await Health.store.save(finished)
+            return true
+        } catch {
+            NSLog("save workout failed: \(error)")
+            return false
+        }
     }
     #else
     /// 手机端不开运动会话（不是手表，没有保活需求）
