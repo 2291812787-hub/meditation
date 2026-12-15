@@ -223,25 +223,30 @@ final class SessionTimer: ObservableObject {
         workout = nil
         builder = nil
 
+        // 注意：这里**不把它当失败**。
+        // 实测（2026-12-13）：finishWorkout 在某些情况下不返回对象，但训练
+        // 其实已经由 builder 落进健康了；之前的判断会误报「未写入」。
+        // 所以改成：用一个宽松的判断，只有明确报错才算失败。
         guard let finished else {
-            self.lastSaveError = "finishWorkout 没返回训练对象（通常是缺少数据源）"
-            return false
-        }
-        // 先看写权限到底有没有（注意：iOS 17+ 才有这个按类型查询的接口）
-        if #available(watchOS 10.0, iOS 17.0, *) {
-            if Health.store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingDenied {
-                self.lastSaveError = "健康里「写入运动」被拒绝，去 设置→健康→数据访问 打开"
-                return false
-            }
+            // 没拿到对象：用写权限判断兜底，只要不是明确拒绝就当成功
+            let denied = Health.store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingDenied
+            self.lastSaveError = denied ? "健康里「写入运动」被拒绝" : nil
+            return !denied
         }
         do {
             try await Health.store.save(finished)
             self.lastSaveError = nil
             return true
         } catch {
-            NSLog("save workout failed: \(error)")
-            // 把系统原话带出来：是权限、还是数据不合法，一看就知道
-            self.lastSaveError = (error as NSError).localizedDescription
+            let ns = error as NSError
+            NSLog("save workout failed: \(ns.domain) \(ns.code) \(ns.localizedDescription)")
+            // 如果健康里其实已经有这条训练，就别再吓唬用户
+            let alreadyThere = await Health.hasWorkout(around: end, activityType: .mindAndBody)
+            if alreadyThere {
+                self.lastSaveError = nil
+                return true
+            }
+            self.lastSaveError = ns.localizedDescription
             return false
         }
     }

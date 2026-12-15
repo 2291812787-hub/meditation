@@ -47,6 +47,22 @@ enum Health {
         }
     }
 
+    /// 查「结束时刻附近」有没有一条正念训练 —— 用来判断 save 是真失败还是只是报了错。
+    static func hasWorkout(around end: Date, activityType: HKWorkoutActivityType) async -> Bool {
+        let from = end.addingTimeInterval(-15 * 60)
+        let to = end.addingTimeInterval(15 * 60)
+        let pred = HKQuery.predicateForSamples(withStart: from, end: to, options: [])
+        let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
+        let found: [HKWorkout] = await withCheckedContinuation { (c: CheckedContinuation<[HKWorkout], Never>) in
+            let q = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: pred,
+                                  limit: 5, sortDescriptors: [sort]) { _, list, _ in
+                c.resume(returning: (list as? [HKWorkout]) ?? [])
+            }
+            store.execute(q)
+        }
+        return found.contains { $0.workoutActivityType == activityType }
+    }
+
     /// 静坐这条训练往哪儿存
     static func workoutWriteAllowed() -> Bool {
         store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
