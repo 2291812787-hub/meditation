@@ -1,0 +1,26 @@
+job=compile
+status=success
+sha=d31d83a19bc4d45a72023ca34f661dcb38aa157c
+run_id=49590152191
+
+======== 末尾 ========
+[------------------------------------------------------------] 0% archiving en[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢] 100% archived en[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢] 100% archived 1 locales/Users/runner/Library/Developer/Xcode/DerivedData/Meditation-agvezoguswvkktfclmfrqmszbseh/Build/Products/Release-iphoneos/Meditation.app/Metadata.appintents/nlu
+/Users/runner/Library/Developer/Xcode/DerivedData/Meditation-agvezoguswvkktfclmfrqmszbseh/Build/Products/Release-iphoneos/Meditation.app/Metadata.appintents/nlu/98dd2f49b39be07cdc977356ee36764a.version
+
+
+RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/Meditation-agvezoguswvkktfclmfrqmszbseh/Build/Products/Release-iphoneos/Meditation.app (in target 'Meditation' from project 'Meditation')
+    cd /Users/runner/work/meditation/meditation
+    builtin-RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/Meditation-agvezoguswvkktfclmfrqmszbseh/Build/Products/Release-iphoneos/Meditation.app
+
+Validate /Users/runner/Library/Developer/Xcode/DerivedData/Meditation-agvezoguswvkktfclmfrqmszbseh/Build/Products/Release-iphoneos/Meditation.app (in target 'Meditation' from project 'Meditation')
+    cd /Users/runner/work/meditation/meditation
+    builtin-validationUtility /Users/runner/Library/Developer/Xcode/DerivedData/Meditation-agvezoguswvkktfclmfrqmszbseh/Build/Products/Release-iphoneos/Meditation.app -infoplist-subpath Info.plist
+
+Touch /Users/runner/Library/Developer/Xcode/DerivedData/Meditation-agvezoguswvkktfclmfrqmszbseh/Build/Products/Release-iphoneos/Meditation.app (in target 'Meditation' from project 'Meditation')
+    cd /Users/runner/work/meditation/meditation
+    /usr/bin/touch -c /Users/runner/Library/Developer/Xcode/DerivedData/Meditation-agvezoguswvkktfclmfrqmszbseh/Build/Products/Release-iphoneos/Meditation.app
+
+note: Disabling previews because SWIFT_VERSION is set and SWIFT_OPTIMIZATION_LEVEL=-O, expected -Onone (in target 'MeditationWatch' from project 'Meditation')
+note: Disabling previews because SWIFT_VERSION is set and SWIFT_OPTIMIZATION_LEVEL=-O, expected -Onone (in target 'Meditation' from project 'Meditation')
+** BUILD SUCCEEDED **
+
