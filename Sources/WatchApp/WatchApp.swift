@@ -255,11 +255,13 @@ struct WatchRoot: View {
                     Text(r.sdnnSamples > 0 ? "SDNN \(r.sdnnText ?? "-")" : "这次没采到 SDNN")
                         .font(.caption2)
                         .foregroundStyle(r.sdnnSamples > 0 ? .primary : .secondary)
-                    Text(r.savedAsWorkout
-                         ? "已记入体能训练"
-                         : "未写入体能训练（缺健康写入权限？）")
+                    Text(r.savedAsWorkout ? "已记入体能训练" : "未写入体能训练")
                         .font(.caption2)
                         .foregroundStyle(r.savedAsWorkout ? .green : .orange)
+                    if !r.savedAsWorkout, let e = vm.timer.lastSaveError {
+                        Text(e).font(.caption2).foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Text(vm.uploadState)
                     .font(.caption2)

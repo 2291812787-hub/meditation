@@ -60,6 +60,8 @@ final class SessionTimer: ObservableObject {
     private var display: Timer?
     private var firedNearEnd = false
     private var firedTarget = false
+    /// 上一次保存体能训练失败的原因（显示到结果页）
+    @Published private(set) var lastSaveError: String?
 
     // MARK: - 开始 / 暂停 / 继续 / 结束
 
@@ -221,12 +223,25 @@ final class SessionTimer: ObservableObject {
         workout = nil
         builder = nil
 
-        guard let finished else { return false }
+        guard let finished else {
+            self.lastSaveError = "finishWorkout 没返回训练对象（通常是缺少数据源）"
+            return false
+        }
+        // 先看写权限到底有没有（注意：iOS 17+ 才有这个按类型查询的接口）
+        if #available(watchOS 10.0, iOS 17.0, *) {
+            if Health.store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingDenied {
+                self.lastSaveError = "健康里「写入运动」被拒绝，去 设置→健康→数据访问 打开"
+                return false
+            }
+        }
         do {
             try await Health.store.save(finished)
+            self.lastSaveError = nil
             return true
         } catch {
             NSLog("save workout failed: \(error)")
+            // 把系统原话带出来：是权限、还是数据不合法，一看就知道
+            self.lastSaveError = (error as NSError).localizedDescription
             return false
         }
     }
